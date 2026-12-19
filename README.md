@@ -95,13 +95,7 @@ MIT license. No subscription, no word limits, no trial, no API key. Fork it, shi
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["⌨️ Hold your shortcut"] --> B["🎙️ Record<br/>16 kHz audio, kept in memory"]
-    B --> C["🧠 Cohere Transcribe 2<br/>runs on your computer"]
-    C --> D["🧹 Clean mode<br/>removes fillers"]
-    D --> E["📋 Pastes into<br/>the app you're using"]
-```
+<img src="docs/how-it-works.png" alt="Hold your shortcut, speak, the audio is transcribed on your computer by Cohere Transcribe 2, and the text is pasted where your cursor is" width="100%">
 
 | Gesture | What happens |
 | --- | --- |
