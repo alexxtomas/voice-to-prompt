@@ -1,0 +1,33 @@
+[project]
+name = "voice-to-prompt"
+version = "0.1.0"
+description = "Private desktop dictation with Cohere Transcribe 2"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "pyside6-essentials>=6.9,<7",
+  "sounddevice>=0.5.3,<0.6",
+  "soxr>=1,<2",
+  "numpy>=2,<3",
+  "torch>=2.9,<3; sys_platform == 'linux'",
+  "mlx-audio==0.6.10; sys_platform == 'darwin'",
+  "transformers>=5.27.0,<5.28",
+  "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-ApplicationServices>=11; sys_platform == 'darwin'",
+  "python-xlib>=0.33; sys_platform == 'linux'",
+]
+
+[tool.uv]
+environments = [
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
