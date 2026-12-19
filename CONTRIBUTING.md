@@ -71,6 +71,18 @@ Pass `github` instead of `local` to install the published `main` branch. Check `
 
 Run [the full X11 desktop script](tests/desktop.sh) only in a disposable Ubuntu environment. The script installs system packages, replaces `~/.asoundrc`, and changes the default audio source.
 
+### Record the README demo
+
+[scripts/demo](scripts/demo) records the GIF at the top of the README with the real app, shortcut, model and paste. A PulseAudio monitor plays a spoken prompt as the microphone. Run `record.sh` on a disposable Ubuntu 24.04 machine, because it installs packages and changes audio and font settings. Then build the GIF on any machine with ffmpeg and Google Chrome.
+
+```sh
+mkdir -p .artifacts/demo
+WORKFLOW_AUDIT_ARTIFACTS="$PWD/.artifacts/demo" bash scripts/demo/record.sh
+bash scripts/demo/gif.sh .artifacts/demo
+```
+
+`record.sh` fails unless the transcript reaches the browser. Check `timeline.json` for the transcript and timings.
+
 ### Repeat the Apple M4 benchmark
 
 On an Apple silicon Mac, download both models in the app. Quit the app to release the memory that the model uses. Run these commands from the project root.

@@ -20,7 +20,9 @@ Free and open source, powered by [Cohere Transcribe 2](https://huggingface.co/co
 
 <br>
 
-<img src="docs/hero.jpg" alt="Hold Option, speak, and the transcript lands in a prompt box, transcribed on your own computer" width="100%">
+<img src="docs/demo.gif" alt="Holding Ctrl+Alt+Space, a spoken prompt is transcribed on the computer and pasted into a browser text box about one second after release" width="100%">
+
+<sub>Real recording, in real time: the app transcribes a spoken prompt with Transcribe 2 Nano on a Linux CPU and pastes it into a browser text box. The voice is text-to-speech played into a virtual microphone. <a href="scripts/demo">Recording scripts</a>.</sub>
 
 </div>
 
