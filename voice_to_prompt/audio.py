@@ -1,3 +1,4 @@
+import sys
 from collections import deque
 from threading import Thread
 from time import monotonic
@@ -52,12 +53,7 @@ class Microphone:
         self.closing = []
 
     def start(self, name):
-        device = devices().get(name) if name else None
-        if name and device is None:
-            raise RuntimeError("Microphone disconnected. Choose another input.")
-        rate = int(sd.query_devices(device, "input")["default_samplerate"])
         self.blocks = blocks = deque()
-        self.recording = Recording(rate)
         self.level = 0
         self.overflow = False
 
@@ -70,10 +66,26 @@ class Microphone:
             blocks.append(data[:, 0].copy())
 
         try:
-            self.stream = sd.InputStream(
-                device=device, samplerate=rate, channels=1, dtype="float32",
-                callback=capture,
-            )
+            for attempt in range(2):
+                device = devices().get(name) if name else None
+                if name and device is None:
+                    raise RuntimeError("Microphone disconnected. Choose another input.")
+                rate = int(sd.query_devices(device, "input")["default_samplerate"])
+                try:
+                    self.stream = sd.InputStream(
+                        device=device, samplerate=rate, channels=1, dtype="float32",
+                        callback=capture,
+                    )
+                    break
+                except sd.PortAudioError as error:
+                    # Core Audio can retire a device ID cached by PortAudio.
+                    if sys.platform != "darwin" or attempt or error.args[1:2] != (-9986,):
+                        raise
+                    if any(worker.is_alive() for worker in self.closing):
+                        raise
+                    sd._terminate()
+                    sd._initialize()
+            self.recording = Recording(rate)
             self.stream.start()
         except Exception:
             self.close()
