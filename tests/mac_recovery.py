@@ -1,6 +1,6 @@
-"""Run with QT_QPA_PLATFORM=offscreen PYTHONPATH=tests/stalled_input."""
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import time
 
@@ -31,7 +31,9 @@ def option(down):
 def capture():
     option(True)
     wait(lambda: app.state == "recording" and app.recorder.level > 0)
+    started = time.monotonic()
     app.cancel()
+    assert time.monotonic() - started < 2, "Cancel froze the event loop"
     option(False)
     assert app.state == "ready"
 
@@ -63,5 +65,17 @@ with tempfile.TemporaryDirectory() as folder:
         wait(lambda: not marker.exists())
         capture()
         print("PASS Option recorded after stalled close", flush=True)
+
+        subprocess.run(["say", "-o", folder + "/speech.wav", "--data-format=LEI16@16000",
+                        "This is a test of microphone recovery."], check=True)
+        app.ui.hide()
+        option(True)
+        wait(lambda: app.state == "recording" and app.recorder.level > 0)
+        wait(lambda: app.state != "recording", 15)
+        option(False)
+        wait(lambda: app.state == "ready", 30)
+        assert "Copied for review" in app.ui.panel.note.text(), app.ui.panel.note.text()
+        assert "test" in qt.clipboard().text().lower()
+        print("PASS interrupted dictation kept for review", flush=True)
     finally:
         app.shutdown()

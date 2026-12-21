@@ -435,9 +435,8 @@ class App:
         self.clear_audio()
         self.external = external
         self.hide.stop()
-        if not external:
-            self.hud.dismiss()
-        elif isinstance(self.desktop, desktop.Mac) and QApplication.platformName() == "cocoa":
+        self.hud.dismiss()
+        if external and isinstance(self.desktop, desktop.Mac) and QApplication.platformName() == "cocoa":
             # Capture the original app before opening the microphone and the overlay.
             self.initial_focus = self.desktop.begin_target()
         try:
@@ -449,9 +448,6 @@ class App:
             return
         self.started = None
         self.ui.panel.wave.reset()
-        if external:
-            self.hud.listen(mode, desktop.display_chord(self.ui.shortcut.value))
-            self.show_hud()
         self.set_state("recording")
         self.timer.start()
         self.tick()
@@ -467,6 +463,9 @@ class App:
             return
         if self.started is None:
             self.started = time.monotonic()
+            if self.external:
+                self.hud.listen(self.mode, desktop.display_chord(self.ui.shortcut.value))
+                self.show_hud()
             if self.tone and self.ui.sound.isChecked():
                 self.tone.stop()
                 self.tone.play()

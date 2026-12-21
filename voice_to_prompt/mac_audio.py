@@ -1,4 +1,3 @@
-"""One disposable Core Audio owner. The Qt thread only exchanges pipe messages."""
 import base64
 from collections import deque
 import json
@@ -31,9 +30,8 @@ def capture():
 
 
 class Microphone(audio.Microphone):
-    """Wait for close acknowledgement before opening the next input."""
     process = None
-    closing = False
+    awaiting_close = False
 
     def __init__(self):
         self.watchdog = QTimer(singleShot=True, interval=3000)
@@ -56,7 +54,7 @@ class Microphone(audio.Microphone):
         self.recording = None
         self.stream = self
         self.active = True
-        if not self.closing:
+        if not self.awaiting_close:
             self.open()
 
     def open(self):
@@ -70,10 +68,10 @@ class Microphone(audio.Microphone):
             line = bytes(self.process.readLine())
             if line == b"closed\n":
                 self.watchdog.stop()
-                self.closing = False
+                self.awaiting_close = False
                 if self.stream:
                     self.open()
-            elif self.stream and not self.closing:
+            elif self.stream and not self.awaiting_close:
                 message = json.loads(line)
                 if isinstance(message, str):
                     self.error = message
@@ -88,15 +86,15 @@ class Microphone(audio.Microphone):
                 self.blocks.append(np.frombuffer(base64.b64decode(data), dtype=np.float32))
 
     def finish(self):
-        if self.error:
-            raise RuntimeError(self.error)
         if self.recording is None:
-            raise RuntimeError("No audio received. Check microphone access.")
+            raise RuntimeError(self.error or "No audio received. Check microphone access.")
+        if self.error:
+            self.overflow = True
         return super().finish()
 
     def close(self):
-        if self.stream and self.process and not self.closing:
-            self.closing = True
+        if self.stream and self.process and not self.awaiting_close:
+            self.awaiting_close = True
             self.watchdog.start()
             self.process.write(b"\n")
         self.stream = None
@@ -105,7 +103,7 @@ class Microphone(audio.Microphone):
 
     def retire(self):
         self.watchdog.stop()
-        self.closing = False
+        self.awaiting_close = False
         process, self.process = self.process, None
         if process:
             process.readyReadStandardOutput.disconnect()
@@ -123,10 +121,10 @@ class Microphone(audio.Microphone):
         self.active = False
 
     def timeout(self):
-        closing = self.closing
+        awaiting_close = self.awaiting_close
         self.retire()
         self.launch()
-        if not closing:
+        if not awaiting_close:
             self.error = "Microphone timed out. Try again."
             self.active = False
         elif self.stream:
