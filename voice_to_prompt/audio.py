@@ -13,6 +13,25 @@ def devices():
             if device["max_input_channels"] > 0}
 
 
+def open_input(name, callback=None, closing=()):
+    for attempt in range(2):
+        device = devices().get(name) if name else None
+        if name and device is None:
+            raise RuntimeError("Microphone disconnected. Choose another input.")
+        rate = int(sd.query_devices(device, "input")["default_samplerate"])
+        try:
+            return sd.InputStream(device=device, samplerate=rate, channels=1,
+                                  dtype="float32", callback=callback), rate
+        except sd.PortAudioError as error:
+            # Core Audio can retire a device ID cached by PortAudio.
+            if sys.platform != "darwin" or attempt or error.args[1:2] != (-9986,):
+                raise
+            if any(worker.is_alive() for worker in closing):
+                raise
+            sd._terminate()
+            sd._initialize()
+
+
 class Recording:
     """Resample continuously. Keep the original 16 kHz audio for a retry."""
     def __init__(self, rate):
@@ -66,25 +85,7 @@ class Microphone:
             blocks.append(data[:, 0].copy())
 
         try:
-            for attempt in range(2):
-                device = devices().get(name) if name else None
-                if name and device is None:
-                    raise RuntimeError("Microphone disconnected. Choose another input.")
-                rate = int(sd.query_devices(device, "input")["default_samplerate"])
-                try:
-                    self.stream = sd.InputStream(
-                        device=device, samplerate=rate, channels=1, dtype="float32",
-                        callback=capture,
-                    )
-                    break
-                except sd.PortAudioError as error:
-                    # Core Audio can retire a device ID cached by PortAudio.
-                    if sys.platform != "darwin" or attempt or error.args[1:2] != (-9986,):
-                        raise
-                    if any(worker.is_alive() for worker in self.closing):
-                        raise
-                    sd._terminate()
-                    sd._initialize()
+            self.stream, rate = open_input(name, capture, self.closing)
             self.recording = Recording(rate)
             self.stream.start()
         except Exception:

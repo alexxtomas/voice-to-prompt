@@ -17,7 +17,11 @@ from .ui import ASSETS, CSS, Window, icon
 class App:
     def __init__(self, settings=None):
         self.settings = settings if settings is not None else QSettings("VoiceToPrompt", "VoiceToPrompt")
-        self.recorder = audio.Microphone()
+        if sys.platform == "darwin":
+            from .mac_audio import Microphone
+            self.recorder = Microphone()
+        else:
+            self.recorder = audio.Microphone()
         self.process = None
         self.external = False
         self.state = "idle"
@@ -431,9 +435,8 @@ class App:
         self.clear_audio()
         self.external = external
         self.hide.stop()
-        if not external:
-            self.hud.dismiss()
-        elif isinstance(self.desktop, desktop.Mac) and QApplication.platformName() == "cocoa":
+        self.hud.dismiss()
+        if external and isinstance(self.desktop, desktop.Mac) and QApplication.platformName() == "cocoa":
             # Capture the original app before opening the microphone and the overlay.
             self.initial_focus = self.desktop.begin_target()
         try:
@@ -443,14 +446,8 @@ class App:
             self.set_state("ready", str(error)[:105])
             self.external = False
             return
-        self.started = time.monotonic()
-        if self.tone and self.ui.sound.isChecked():
-            self.tone.stop()
-            self.tone.play()
+        self.started = None
         self.ui.panel.wave.reset()
-        if external:
-            self.hud.listen(mode, desktop.display_chord(self.ui.shortcut.value))
-            self.show_hud()
         self.set_state("recording")
         self.timer.start()
         self.tick()
@@ -458,8 +455,22 @@ class App:
             self.target = self.focused_field()
 
     def tick(self):
+        if not self.recorder.stream.active:
+            self.finish()
+            return
+        if self.recorder.recording is None:
+            self.ui.panel.note.setText("Opening microphone…")
+            return
+        if self.started is None:
+            self.started = time.monotonic()
+            if self.external:
+                self.hud.listen(self.mode, desktop.display_chord(self.ui.shortcut.value))
+                self.show_hud()
+            if self.tone and self.ui.sound.isChecked():
+                self.tone.stop()
+                self.tone.play()
         seconds = int(time.monotonic() - self.started)
-        if seconds >= (60 if self.mode == "practice" else 300) or not self.recorder.stream.active:
+        if seconds >= (60 if self.mode == "practice" else 300):
             self.finish()
             return
         self.recorder.drain()
